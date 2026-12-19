@@ -1,0 +1,754 @@
+-- Wave Executor UI (Reopenable)
+-- Press RightShift to show/hide the UI after closing
+
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local HttpService = game:GetService("HttpService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+
+pcall(function()
+	if CoreGui:FindFirstChild("WaveExecutor") then
+		CoreGui.WaveExecutor:Destroy()
+	end
+end)
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "WaveExecutor"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = CoreGui
+
+local Colors = {
+	Background = Color3.fromRGB(18, 20, 28),
+	Sidebar = Color3.fromRGB(14, 16, 22),
+	TopBar = Color3.fromRGB(16, 18, 26),
+	Editor = Color3.fromRGB(12, 14, 20),
+	Output = Color3.fromRGB(14, 16, 22),
+	Accent = Color3.fromRGB(40, 140, 255),
+	AccentDark = Color3.fromRGB(25, 90, 180),
+	Text = Color3.fromRGB(220, 225, 235),
+	TextDim = Color3.fromRGB(140, 150, 170),
+	Green = Color3.fromRGB(80, 200, 140),
+	Selected = Color3.fromRGB(25, 55, 100),
+}
+
+local Main = Instance.new("Frame")
+Main.Name = "Main"
+Main.Size = UDim2.new(0, 900, 0, 520)
+Main.Position = UDim2.new(0.5, -450, 0.5, -260)
+Main.BackgroundColor3 = Colors.Background
+Main.BorderSizePixel = 0
+Main.Active = true
+Main.Draggable = true
+Main.Parent = ScreenGui
+
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 10)
+local stroke = Instance.new("UIStroke", Main)
+stroke.Color = Color3.fromRGB(45, 55, 80)
+stroke.Thickness = 1
+
+-- Top Bar
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, 40)
+TopBar.BackgroundColor3 = Colors.TopBar
+TopBar.BorderSizePixel = 0
+TopBar.Parent = Main
+Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 10)
+
+local TopFix = Instance.new("Frame")
+TopFix.Size = UDim2.new(1, 0, 0, 12)
+TopFix.Position = UDim2.new(0, 0, 1, -12)
+TopFix.BackgroundColor3 = Colors.TopBar
+TopFix.BorderSizePixel = 0
+TopFix.Parent = TopBar
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(0, 120, 1, 0)
+Title.Position = UDim2.new(0, 14, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "Wave"
+Title.TextColor3 = Colors.Text
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 16
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = TopBar
+
+local Version = Instance.new("TextLabel")
+Version.Size = UDim2.new(0, 70, 1, 0)
+Version.Position = UDim2.new(0, 130, 0, 0)
+Version.BackgroundTransparency = 1
+Version.Text = "v2.8.4a"
+Version.TextColor3 = Colors.TextDim
+Version.Font = Enum.Font.Gotham
+Version.TextSize = 13
+Version.Parent = TopBar
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -36, 0, 5)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(30, 32, 42)
+CloseBtn.Text = "X"
+CloseBtn.TextColor3 = Colors.TextDim
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 14
+CloseBtn.Parent = TopBar
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
+
+-- Close only HIDES the UI (does not destroy)
+CloseBtn.MouseButton1Click:Connect(function()
+	Main.Visible = false
+end)
+
+-- Press RightShift to show/hide the UI
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	if input.KeyCode == Enum.KeyCode.RightShift then
+		Main.Visible = not Main.Visible
+	end
+end)
+
+-- Sidebar
+local Sidebar = Instance.new("Frame")
+Sidebar.Size = UDim2.new(0, 145, 1, -40)
+Sidebar.Position = UDim2.new(0, 0, 0, 40)
+Sidebar.BackgroundColor3 = Colors.Sidebar
+Sidebar.BorderSizePixel = 0
+Sidebar.Parent = Main
+
+local SideItems = {"Executor", "Script Hub", "Wave AI", "Console", "Settings"}
+local sideButtons = {}
+local Pages = {}
+
+local Content = Instance.new("Frame")
+Content.Size = UDim2.new(1, -145, 1, -40)
+Content.Position = UDim2.new(0, 145, 0, 40)
+Content.BackgroundTransparency = 1
+Content.Parent = Main
+
+local function createPage(name)
+	local page = Instance.new("Frame")
+	page.Name = name
+	page.Size = UDim2.new(1, 0, 1, 0)
+	page.BackgroundTransparency = 1
+	page.Visible = (name == "Executor")
+	page.Parent = Content
+	Pages[name] = page
+	return page
+end
+
+local ExecutorPage = createPage("Executor")
+local ScriptHubPage = createPage("Script Hub")
+local WaveAIPage = createPage("Wave AI")
+local ConsolePage = createPage("Console")
+local SettingsPage = createPage("Settings")
+
+for i, name in ipairs(SideItems) do
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -12, 0, 34)
+	btn.Position = UDim2.new(0, 6, 0, 10 + (i-1)*40)
+	btn.BackgroundColor3 = Colors.Selected
+	btn.BackgroundTransparency = (name == "Executor") and 0 or 1
+	btn.Text = "  " .. name
+	btn.TextColor3 = (name == "Executor") and Colors.Accent or Colors.TextDim
+	btn.Font = Enum.Font.Gotham
+	btn.TextSize = 13
+	btn.TextXAlignment = Enum.TextXAlignment.Left
+	btn.Parent = Sidebar
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+	sideButtons[name] = btn
+
+	btn.MouseButton1Click:Connect(function()
+		for n, b in pairs(sideButtons) do
+			b.BackgroundTransparency = 1
+			b.TextColor3 = Colors.TextDim
+		end
+		btn.BackgroundTransparency = 0
+		btn.TextColor3 = Colors.Accent
+		for n, p in pairs(Pages) do
+			p.Visible = (n == name)
+		end
+	end)
+end
+
+local AttachStatus = Instance.new("TextLabel")
+AttachStatus.Size = UDim2.new(1, -12, 0, 40)
+AttachStatus.Position = UDim2.new(0, 6, 1, -50)
+AttachStatus.BackgroundTransparency = 1
+AttachStatus.Text = "Attached\nPID: " .. math.random(12000, 18000)
+AttachStatus.TextColor3 = Colors.Green
+AttachStatus.Font = Enum.Font.Gotham
+AttachStatus.TextSize = 11
+AttachStatus.TextXAlignment = Enum.TextXAlignment.Left
+AttachStatus.Parent = Sidebar
+
+-- Executor Page
+local ScriptBox = Instance.new("TextBox")
+ScriptBox.Size = UDim2.new(1, -20, 1, -100)
+ScriptBox.Position = UDim2.new(0, 10, 0, 10)
+ScriptBox.BackgroundColor3 = Colors.Editor
+ScriptBox.TextColor3 = Color3.fromRGB(200, 210, 230)
+ScriptBox.PlaceholderText = "Paste script here..."
+ScriptBox.PlaceholderColor3 = Colors.TextDim
+ScriptBox.Font = Enum.Font.Code
+ScriptBox.TextSize = 13
+ScriptBox.TextXAlignment = Enum.TextXAlignment.Left
+ScriptBox.TextYAlignment = Enum.TextYAlignment.Top
+ScriptBox.ClearTextOnFocus = false
+ScriptBox.MultiLine = true
+ScriptBox.Text = "print('Wave powered.')"
+ScriptBox.Parent = ExecutorPage
+Instance.new("UICorner", ScriptBox).CornerRadius = UDim.new(0, 6)
+
+local pad = Instance.new("UIPadding", ScriptBox)
+pad.PaddingLeft = UDim.new(0, 8)
+pad.PaddingTop = UDim.new(0, 6)
+
+local BottomBar = Instance.new("Frame")
+BottomBar.Size = UDim2.new(1, 0, 0, 85)
+BottomBar.Position = UDim2.new(0, 0, 1, -85)
+BottomBar.BackgroundColor3 = Colors.Output
+BottomBar.BorderSizePixel = 0
+BottomBar.Parent = ExecutorPage
+
+local function makeBtn(text, x, color)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, 90, 0, 28)
+	b.Position = UDim2.new(0, x, 0, 8)
+	b.BackgroundColor3 = color or Color3.fromRGB(30, 35, 50)
+	b.Text = text
+	b.TextColor3 = Colors.Text
+	b.Font = Enum.Font.Gotham
+	b.TextSize = 12
+	b.Parent = BottomBar
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+	return b
+end
+
+local ExecuteBtn = makeBtn("Execute", 10, Colors.AccentDark)
+local ClearBtn = makeBtn("Clear", 110)
+local AttachBtn = makeBtn("Attach", 210)
+
+local OutputBox = Instance.new("TextLabel")
+OutputBox.Size = UDim2.new(1, -20, 0, 40)
+OutputBox.Position = UDim2.new(0, 10, 0, 40)
+OutputBox.BackgroundTransparency = 1
+OutputBox.Text = "[Wave] Ready | Press RightShift to toggle UI"
+OutputBox.TextColor3 = Color3.fromRGB(160, 180, 200)
+OutputBox.Font = Enum.Font.Code
+OutputBox.TextSize = 11
+OutputBox.TextXAlignment = Enum.TextXAlignment.Left
+OutputBox.TextYAlignment = Enum.TextYAlignment.Top
+OutputBox.Parent = BottomBar
+
+local function log(msg)
+	OutputBox.Text = OutputBox.Text .. "\n" .. tostring(msg)
+end
+
+ExecuteBtn.MouseButton1Click:Connect(function()
+	local code = ScriptBox.Text
+	if code == "" then
+		log("[Error] Empty script")
+		return
+	end
+	log("[Execute] Running...")
+	local success, err = pcall(function()
+		local fn, loadErr = loadstring(code)
+		if not fn then
+			error(loadErr)
+		end
+		fn()
+	end)
+	if success then
+		log("[Wave] Script executed")
+	else
+		log("[Error] " .. tostring(err):sub(1, 70))
+	end
+end)
+
+ClearBtn.MouseButton1Click:Connect(function()
+	ScriptBox.Text = ""
+	log("[Clear] Cleared")
+end)
+
+AttachBtn.MouseButton1Click:Connect(function()
+	log("[Attach] Attached")
+	AttachStatus.Text = "Attached\nPID: " .. math.random(12000, 18000)
+end)
+
+-- Script Hub
+local HubTitle = Instance.new("TextLabel")
+HubTitle.Size = UDim2.new(1, -20, 0, 26)
+HubTitle.Position = UDim2.new(0, 10, 0, 8)
+HubTitle.BackgroundTransparency = 1
+HubTitle.Text = "Script Hub - ScriptBlox"
+HubTitle.TextColor3 = Colors.Text
+HubTitle.Font = Enum.Font.GothamBold
+HubTitle.TextSize = 14
+HubTitle.TextXAlignment = Enum.TextXAlignment.Left
+HubTitle.Parent = ScriptHubPage
+
+local SearchBox = Instance.new("TextBox")
+SearchBox.Size = UDim2.new(1, -110, 0, 32)
+SearchBox.Position = UDim2.new(0, 10, 0, 40)
+SearchBox.BackgroundColor3 = Color3.fromRGB(22, 25, 35)
+SearchBox.PlaceholderText = "Search ScriptBlox..."
+SearchBox.PlaceholderColor3 = Colors.TextDim
+SearchBox.TextColor3 = Colors.Text
+SearchBox.Font = Enum.Font.Gotham
+SearchBox.TextSize = 13
+SearchBox.ClearTextOnFocus = false
+SearchBox.Text = ""
+SearchBox.Parent = ScriptHubPage
+Instance.new("UICorner", SearchBox).CornerRadius = UDim.new(0, 6)
+
+local SearchBtn = Instance.new("TextButton")
+SearchBtn.Size = UDim2.new(0, 85, 0, 32)
+SearchBtn.Position = UDim2.new(1, -95, 0, 40)
+SearchBtn.BackgroundColor3 = Colors.AccentDark
+SearchBtn.Text = "Search"
+SearchBtn.TextColor3 = Colors.Text
+SearchBtn.Font = Enum.Font.GothamBold
+SearchBtn.TextSize = 13
+SearchBtn.Parent = ScriptHubPage
+Instance.new("UICorner", SearchBtn).CornerRadius = UDim.new(0, 6)
+
+local ResultsScroll = Instance.new("ScrollingFrame")
+ResultsScroll.Size = UDim2.new(1, -20, 1, -85)
+ResultsScroll.Position = UDim2.new(0, 10, 0, 80)
+ResultsScroll.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+ResultsScroll.BorderSizePixel = 0
+ResultsScroll.ScrollBarThickness = 4
+ResultsScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+ResultsScroll.Parent = ScriptHubPage
+Instance.new("UICorner", ResultsScroll).CornerRadius = UDim.new(0, 6)
+
+local ResultsLayout = Instance.new("UIListLayout")
+ResultsLayout.Padding = UDim.new(0, 5)
+ResultsLayout.Parent = ResultsScroll
+
+local function clearResults()
+	for _, child in ipairs(ResultsScroll:GetChildren()) do
+		if child:IsA("TextButton") or child:IsA("TextLabel") then
+			child:Destroy()
+		end
+	end
+end
+
+local function searchScriptBlox(query)
+	if not query or query == "" then return end
+	clearResults()
+	log("[Hub] Searching: " .. query)
+
+	local success, data = pcall(function()
+		local url = "https://scriptblox.com/api/script/search?q=" .. HttpService:UrlEncode(query) .. "&max=12"
+		local response = game:HttpGet(url)
+		return HttpService:JSONDecode(response)
+	end)
+
+	if success and data and data.result and data.result.scripts then
+		local scripts = data.result.scripts
+		if #scripts == 0 then
+			local none = Instance.new("TextLabel")
+			none.Size = UDim2.new(1, -10, 0, 40)
+			none.BackgroundTransparency = 1
+			none.Text = "No results found"
+			none.TextColor3 = Colors.TextDim
+			none.Font = Enum.Font.Gotham
+			none.TextSize = 14
+			none.Parent = ResultsScroll
+			ResultsScroll.CanvasSize = UDim2.new(0, 0, 0, 50)
+			return
+		end
+
+		for _, s in ipairs(scripts) do
+			local title = s.title or "Unknown"
+			local gameName = "Universal"
+			if s.game and s.game.name then
+				gameName = s.game.name
+			end
+			local slug = s.slug or s._id or ""
+
+			local btn = Instance.new("TextButton")
+			btn.Size = UDim2.new(1, -10, 0, 48)
+			btn.BackgroundColor3 = Color3.fromRGB(22, 25, 35)
+			btn.Text = ""
+			btn.AutoButtonColor = false
+			btn.Parent = ResultsScroll
+			Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+
+			local tLabel = Instance.new("TextLabel")
+			tLabel.Size = UDim2.new(1, -80, 0, 20)
+			tLabel.Position = UDim2.new(0, 8, 0, 5)
+			tLabel.BackgroundTransparency = 1
+			tLabel.Text = title
+			tLabel.TextColor3 = Colors.Text
+			tLabel.Font = Enum.Font.GothamBold
+			tLabel.TextSize = 12
+			tLabel.TextXAlignment = Enum.TextXAlignment.Left
+			tLabel.TextTruncate = Enum.TextTruncate.AtEnd
+			tLabel.Parent = btn
+
+			local gLabel = Instance.new("TextLabel")
+			gLabel.Size = UDim2.new(1, -80, 0, 16)
+			gLabel.Position = UDim2.new(0, 8, 0, 26)
+			gLabel.BackgroundTransparency = 1
+			gLabel.Text = gameName
+			gLabel.TextColor3 = Colors.TextDim
+			gLabel.Font = Enum.Font.Gotham
+			gLabel.TextSize = 11
+			gLabel.TextXAlignment = Enum.TextXAlignment.Left
+			gLabel.Parent = btn
+
+			local loadLabel = Instance.new("TextLabel")
+			loadLabel.Size = UDim2.new(0, 60, 0, 22)
+			loadLabel.Position = UDim2.new(1, -70, 0.5, -11)
+			loadLabel.BackgroundColor3 = Colors.AccentDark
+			loadLabel.Text = "Load"
+			loadLabel.TextColor3 = Colors.Text
+			loadLabel.Font = Enum.Font.Gotham
+			loadLabel.TextSize = 11
+			loadLabel.Parent = btn
+			Instance.new("UICorner", loadLabel).CornerRadius = UDim.new(0, 4)
+
+			btn.MouseButton1Click:Connect(function()
+				log("[Hub] Loading " .. title)
+				for n, b in pairs(sideButtons) do
+					b.BackgroundTransparency = 1
+					b.TextColor3 = Colors.TextDim
+				end
+				sideButtons["Executor"].BackgroundTransparency = 0
+				sideButtons["Executor"].TextColor3 = Colors.Accent
+				for n, p in pairs(Pages) do
+					p.Visible = (n == "Executor")
+				end
+
+				local ok, raw = pcall(function()
+					return game:HttpGet("https://scriptblox.com/api/script/raw/" .. tostring(slug))
+				end)
+
+				if ok and raw and #raw > 30 then
+					ScriptBox.Text = "-- " .. title .. "\n-- From ScriptBlox\n\n" .. raw
+					log("[Hub] Script loaded")
+				else
+					ScriptBox.Text = "-- " .. title .. "\n-- Could not fetch raw script\nprint('Placeholder')"
+					log("[Hub] Raw fetch failed")
+				end
+			end)
+		end
+		ResultsScroll.CanvasSize = UDim2.new(0, 0, 0, #scripts * 53)
+		log("[Hub] Found " .. #scripts .. " scripts")
+	else
+		local err = Instance.new("TextLabel")
+		err.Size = UDim2.new(1, -10, 0, 50)
+		err.BackgroundTransparency = 1
+		err.Text = "Search failed"
+		err.TextColor3 = Color3.fromRGB(255, 120, 120)
+		err.Font = Enum.Font.Gotham
+		err.TextSize = 13
+		err.Parent = ResultsScroll
+		ResultsScroll.CanvasSize = UDim2.new(0, 0, 0, 60)
+		log("[Hub] Search failed")
+	end
+end
+
+SearchBtn.MouseButton1Click:Connect(function()
+	searchScriptBlox(SearchBox.Text)
+end)
+
+SearchBox.FocusLost:Connect(function(enterPressed)
+	if enterPressed then
+		searchScriptBlox(SearchBox.Text)
+	end
+end)
+
+-- Wave AI
+local AITitle = Instance.new("TextLabel")
+AITitle.Size = UDim2.new(1, -20, 0, 26)
+AITitle.Position = UDim2.new(0, 10, 0, 8)
+AITitle.BackgroundTransparency = 1
+AITitle.Text = "Wave AI - Script Generator"
+AITitle.TextColor3 = Colors.Text
+AITitle.Font = Enum.Font.GothamBold
+AITitle.TextSize = 14
+AITitle.TextXAlignment = Enum.TextXAlignment.Left
+AITitle.Parent = WaveAIPage
+
+local AIInput = Instance.new("TextBox")
+AIInput.Size = UDim2.new(1, -20, 0, 90)
+AIInput.Position = UDim2.new(0, 10, 0, 42)
+AIInput.BackgroundColor3 = Color3.fromRGB(22, 25, 35)
+AIInput.PlaceholderText = "Describe the script you want (ESP, fly, speed...)"
+AIInput.PlaceholderColor3 = Colors.TextDim
+AIInput.TextColor3 = Colors.Text
+AIInput.Font = Enum.Font.Gotham
+AIInput.TextSize = 13
+AIInput.TextXAlignment = Enum.TextXAlignment.Left
+AIInput.TextYAlignment = Enum.TextYAlignment.Top
+AIInput.ClearTextOnFocus = false
+AIInput.MultiLine = true
+AIInput.TextWrapped = true
+AIInput.Text = ""
+AIInput.Parent = WaveAIPage
+Instance.new("UICorner", AIInput).CornerRadius = UDim.new(0, 6)
+
+local aiPad = Instance.new("UIPadding", AIInput)
+aiPad.PaddingLeft = UDim.new(0, 8)
+aiPad.PaddingTop = UDim.new(0, 6)
+
+local GenerateBtn = Instance.new("TextButton")
+GenerateBtn.Size = UDim2.new(0, 150, 0, 34)
+GenerateBtn.Position = UDim2.new(0, 10, 0, 145)
+GenerateBtn.BackgroundColor3 = Colors.AccentDark
+GenerateBtn.Text = "Generate Script"
+GenerateBtn.TextColor3 = Colors.Text
+GenerateBtn.Font = Enum.Font.GothamBold
+GenerateBtn.TextSize = 13
+GenerateBtn.Parent = WaveAIPage
+Instance.new("UICorner", GenerateBtn).CornerRadius = UDim.new(0, 6)
+
+local AIStatus = Instance.new("TextLabel")
+AIStatus.Size = UDim2.new(1, -170, 0, 34)
+AIStatus.Position = UDim2.new(0, 170, 0, 145)
+AIStatus.BackgroundTransparency = 1
+AIStatus.Text = "Ready"
+AIStatus.TextColor3 = Colors.Green
+AIStatus.Font = Enum.Font.Gotham
+AIStatus.TextSize = 13
+AIStatus.TextXAlignment = Enum.TextXAlignment.Left
+AIStatus.Parent = WaveAIPage
+
+local function generateScript(prompt)
+	prompt = string.lower(tostring(prompt or ""))
+
+	if string.find(prompt, "esp") or string.find(prompt, "box") then
+		return [[-- Wave AI: Advanced ESP
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+local drawings = {}
+
+local function createESP(player)
+	if player == LocalPlayer then return end
+	local box = Drawing.new("Square")
+	box.Thickness = 1
+	box.Filled = false
+	box.Visible = false
+	local name = Drawing.new("Text")
+	name.Size = 14
+	name.Center = true
+	name.Outline = true
+	name.Visible = false
+	drawings[player] = {Box = box, Name = name}
+end
+
+local function removeESP(player)
+	if drawings[player] then
+		drawings[player].Box:Remove()
+		drawings[player].Name:Remove()
+		drawings[player] = nil
+	end
+end
+
+for _, p in ipairs(Players:GetPlayers()) do
+	createESP(p)
+end
+Players.PlayerAdded:Connect(createESP)
+Players.PlayerRemoving:Connect(removeESP)
+
+RunService.RenderStepped:Connect(function()
+	for player, d in pairs(drawings) do
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if root and hum and hum.Health > 0 then
+			local pos, onScreen = Camera:WorldToViewportPoint(root.Position)
+			if onScreen then
+				local size = math.clamp(2500 / pos.Z, 10, 70)
+				d.Box.Size = Vector2.new(size * 0.65, size * 1.15)
+				d.Box.Position = Vector2.new(pos.X - d.Box.Size.X/2, pos.Y - d.Box.Size.Y/2)
+				d.Box.Color = Color3.fromRGB(0, 255, 140)
+				d.Box.Visible = true
+				d.Name.Text = player.Name
+				d.Name.Position = Vector2.new(pos.X, pos.Y - d.Box.Size.Y/2 - 15)
+				d.Name.Color = d.Box.Color
+				d.Name.Visible = true
+			else
+				d.Box.Visible = false
+				d.Name.Visible = false
+			end
+		else
+			d.Box.Visible = false
+			d.Name.Visible = false
+		end
+	end
+end)
+
+print("Wave AI ESP loaded")]]
+	elseif string.find(prompt, "fly") then
+		return [[-- Wave AI: Fly
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+
+local Flying = false
+local Speed = 50
+local bv, bg
+
+local function startFly()
+	local char = LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not root or not hum then return end
+	Flying = true
+	hum.PlatformStand = true
+	bv = Instance.new("BodyVelocity")
+	bv.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+	bv.Velocity = Vector3.zero
+	bv.Parent = root
+	bg = Instance.new("BodyGyro")
+	bg.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+	bg.P = 9e4
+	bg.Parent = root
+end
+
+local function stopFly()
+	Flying = false
+	if bv then bv:Destroy() end
+	if bg then bg:Destroy() end
+	local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+	if hum then hum.PlatformStand = false end
+end
+
+UserInputService.InputBegan:Connect(function(input, gp)
+	if gp then return end
+	if input.KeyCode == Enum.KeyCode.F then
+		if Flying then stopFly() else startFly() end
+	end
+end)
+
+RunService.RenderStepped:Connect(function()
+	if not Flying or not bv then return end
+	local cam = workspace.CurrentCamera
+	local dir = Vector3.zero
+	if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir = dir + cam.CFrame.LookVector end
+	if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir = dir - cam.CFrame.LookVector end
+	if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir = dir - cam.CFrame.RightVector end
+	if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir = dir + cam.CFrame.RightVector end
+	if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0,1,0) end
+	if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir - Vector3.new(0,1,0) end
+	bv.Velocity = dir.Magnitude > 0 and dir.Unit * Speed or Vector3.zero
+	if bg then bg.CFrame = cam.CFrame end
+end)
+
+print("Wave AI Fly loaded | Press F")]]
+	elseif string.find(prompt, "speed") then
+		return [[-- Wave AI: Speed
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+
+local Speed = 50
+local Enabled = false
+
+local function apply()
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.WalkSpeed = Enabled and Speed or 16
+	end
+end
+
+LocalPlayer.CharacterAdded:Connect(function()
+	task.wait(0.4)
+	apply()
+end)
+
+UserInputService.InputBegan:Connect(function(input, gp)
+	if gp then return end
+	if input.KeyCode == Enum.KeyCode.X then
+		Enabled = not Enabled
+		apply()
+		print("Wave AI Speed " .. (Enabled and "ON" or "OFF"))
+	end
+end)
+
+print("Wave AI Speed loaded | Press X to toggle")]]
+	else
+		return [[-- Wave AI Generated
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+print("Wave AI Script generated")
+
+local function getHum()
+	local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+	return char:FindFirstChildOfClass("Humanoid")
+end
+
+local hum = getHum()
+if hum then
+	hum.WalkSpeed = 22
+	print("WalkSpeed set to 22")
+end
+
+local vu = game:GetService("VirtualUser")
+LocalPlayer.Idled:Connect(function()
+	vu:CaptureController()
+	vu:ClickButton2(Vector2.new())
+end)
+
+print("Anti-AFK enabled")
+print("Done")]]
+	end
+end
+
+GenerateBtn.MouseButton1Click:Connect(function()
+	local prompt = AIInput.Text
+	if prompt == "" then
+		AIStatus.Text = "Please type what you want"
+		AIStatus.TextColor3 = Color3.fromRGB(255, 150, 80)
+		return
+	end
+
+	AIStatus.Text = "Generating..."
+	AIStatus.TextColor3 = Color3.fromRGB(100, 180, 255)
+
+	task.wait(0.35)
+
+	local code = generateScript(prompt)
+	ScriptBox.Text = code
+
+	for n, b in pairs(sideButtons) do
+		b.BackgroundTransparency = 1
+		b.TextColor3 = Colors.TextDim
+	end
+	sideButtons["Executor"].BackgroundTransparency = 0
+	sideButtons["Executor"].TextColor3 = Colors.Accent
+	for n, p in pairs(Pages) do
+		p.Visible = (n == "Executor")
+	end
+
+	AIStatus.Text = "Script sent to editor!"
+	AIStatus.TextColor3 = Colors.Green
+	log("[Wave AI] Generated")
+end)
+
+for _, name in ipairs({"Console", "Settings"}) do
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -30, 0, 40)
+	lbl.Position = UDim2.new(0, 15, 0, 15)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = name .. " (placeholder)"
+	lbl.TextColor3 = Colors.TextDim
+	lbl.Font = Enum.Font.Gotham
+	lbl.TextSize = 15
+	lbl.Parent = Pages[name]
+end
+
+print("Wave UI loaded | Press RightShift to show/hide")
